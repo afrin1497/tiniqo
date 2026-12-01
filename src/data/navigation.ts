@@ -4,9 +4,9 @@ import type { AppHref } from "@/components/common/AppLink";
 
 export interface MenuLink { label: string; to: AppHref }
 export interface MenuColumn { title: string; links: MenuLink[] }
-export interface MenuItem { label: string; to: AppHref; columns: MenuColumn[]; feature: { image: string; title: string; to: AppHref } }
+export interface MenuItem { label: string; to: AppHref; columns: MenuColumn[] }
 
-const genderMenu = (g: "girls" | "boys" | "baby", label: string, image: string): MenuItem => ({
+const genderMenu = (g: "girls" | "boys" | "baby", label: string): MenuItem => ({
   label,
   to: `/${g}`,
   columns: [
@@ -31,13 +31,40 @@ const genderMenu = (g: "girls" | "boys" | "baby", label: string, image: string):
       links: budgets.map((b) => ({ label: b.label, to: `/collections/${g}-${b.slug}` })),
     },
   ],
-  feature: { image, title: `${label} bestsellers`, to: `/collections/${g}-bestsellers` },
 });
 
 export const mainMenu: MenuItem[] = [
-  genderMenu("girls", "Girls", "category-girls"),
-  genderMenu("boys", "Boys", "category-boys"),
-  genderMenu("baby", "Baby", "category-baby"),
+  genderMenu("girls", "Girls"),
+  genderMenu("boys", "Boys"),
+  genderMenu("baby", "Baby"),
+  {
+    label: "New in",
+    to: "/collections/new-arrivals",
+    columns: [
+      {
+        title: "New in",
+        links: [
+          { label: "All new arrivals", to: "/collections/new-arrivals" },
+          { label: "Girls new arrivals", to: "/collections/girls-new-arrivals" },
+          { label: "Boys new arrivals", to: "/collections/boys-new-arrivals" },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Best sellers",
+    to: "/collections/best-sellers",
+    columns: [
+      {
+        title: "Best sellers",
+        links: [
+          { label: "All best sellers", to: "/collections/best-sellers" },
+          { label: "Girls best sellers", to: "/collections/girls-best-sellers" },
+          { label: "Boys best sellers", to: "/collections/boys-best-sellers" },
+        ],
+      },
+    ],
+  },
   {
     label: "Sale",
     to: "/collections/sale",
@@ -48,7 +75,6 @@ export const mainMenu: MenuItem[] = [
           { label: "All sale", to: "/collections/sale" },
           { label: "Girls sale", to: "/collections/girls-sale" },
           { label: "Boys sale", to: "/collections/boys-sale" },
-          { label: "Baby sale", to: "/collections/baby-sale" },
         ],
       },
       {
@@ -56,7 +82,6 @@ export const mainMenu: MenuItem[] = [
         links: budgets.slice(0, 2).map((b) => ({ label: b.label, to: `/collections/${b.slug}` })),
       },
     ],
-    feature: { image: "girls-lehenga", title: "Festive styles on offer", to: "/collections/sale" },
   },
 ];
 

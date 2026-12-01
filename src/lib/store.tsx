@@ -1,14 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { getProductById } from "@/data";
 import type { Product } from "@/data/types";
-import type { DeliveryMethod } from "@/lib/pricing";
-import type { PaymentMethod } from "@/lib/payments";
-import { subtotalOf } from "@/lib/pricing";
-
-export interface CartLine { productId: string; size: string; qty: number }
-export interface CartLineDetailed extends CartLine { product: Product; key: string; lineTotal: number }
+import {
+  addLinesToShopifyCart,
+  createShopifyCart,
+  fetchShopifyCart,
+  removeLinesFromShopifyCart,
+  updateShopifyCartLines,
+  type CartResult,
+  type CartSnapshot,
+} from "@/lib/shopify";
 
 export interface Address {
   id: string;
@@ -21,41 +23,38 @@ export interface Address {
   pincode: string;
 }
 
-export interface OrderItem { productId: string; slug: string; title: string; size: string; qty: number; price: number; image: string }
-
-export interface Order {
-  id: string;
-  createdAt: string;
-  items: OrderItem[];
-  subtotal: number;
-  discount: number;
-  couponCode: string | null;
-  shipping: number;
-  total: number;
+export interface MockUser {
+  name: string;
   email: string;
   phone: string;
-  address: Address;
-  deliveryMethod: DeliveryMethod;
-  paymentMethod: PaymentMethod;
-  paymentId: string;
-  note: string;
-  estimatedDelivery: string;
-  status: "placed" | "packed" | "shipped" | "out-for-delivery" | "delivered";
 }
 
-export interface MockUser { name: string; email: string; phone: string }
+/** A cart line, exactly as Shopify reports it. */
+export interface CartLine {
+  lineId: string;
+  variantId: string;
+  title: string;
+  handle: string;
+  size: string;
+  colour: string;
+  qty: number;
+  lineTotal: number;
+  image: string | null;
+  imageAlt: string | null;
+}
 
 interface StoreState {
   hydrated: boolean;
-  cart: CartLine[];
-  cartLines: CartLineDetailed[];
+
+  /** Live Shopify cart, mirrored locally so the UI renders instantly. */
+  cartLines: CartLine[];
   cartCount: number;
   cartSubtotal: number;
-  cartNote: string;
-  setCartNote: (note: string) => void;
-  addToCart: (product: Product, size: string, qty?: number, opts?: { openDrawer?: boolean; silent?: boolean }) => void;
-  updateQty: (productId: string, size: string, qty: number) => void;
-  removeFromCart: (productId: string, size: string) => void;
+  checkoutUrl: string | null;
+  cartBusy: boolean;
+  addToCart: (product: Product, size: string, qty?: number, opts?: { openDrawer?: boolean; silent?: boolean }) => Promise<boolean>;
+  updateQty: (lineId: string, qty: number) => void;
+  removeFromCart: (lineId: string) => void;
   clearCart: () => void;
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
@@ -73,21 +72,16 @@ interface StoreState {
   addresses: Address[];
   saveAddress: (a: Address) => void;
   removeAddress: (id: string) => void;
-
-  orders: Order[];
-  addOrder: (o: Order) => void;
 }
 
 const StoreContext = createContext<StoreState | null>(null);
 
 const KEYS = {
   cart: "tiniqo.cart",
-  note: "tiniqo.cartNote",
   wishlist: "tiniqo.wishlist",
   recent: "tiniqo.recent",
   user: "tiniqo.user",
   addresses: "tiniqo.addresses",
-  orders: "tiniqo.orders",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -99,26 +93,39 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
+function toLines(cart: CartSnapshot | null): CartLine[] {
+  if (!cart) return [];
+  return cart.lines.map((l) => ({
+    lineId: l.lineId,
+    variantId: l.variantId,
+    title: l.title,
+    handle: l.handle,
+    size: l.size,
+    colour: l.colour,
+    qty: l.quantity,
+    lineTotal: l.amount,
+    image: l.image,
+    imageAlt: l.imageAlt,
+  }));
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [cartNote, setCartNote] = useState("");
+  const [cart, setCart] = useState<CartSnapshot | null>(null);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [recentlyViewed, setRecent] = useState<string[]>([]);
   const [user, setUser] = useState<MockUser | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartBusy, setCartBusy] = useState(false);
 
   // Load persisted state after hydration so server and client render the same markup.
   useEffect(() => {
-    setCart(read(KEYS.cart, []));
-    setCartNote(read(KEYS.note, ""));
+    setCart(read<CartSnapshot | null>(KEYS.cart, null));
     setWishlist(read(KEYS.wishlist, []));
     setRecent(read(KEYS.recent, []));
     setUser(read(KEYS.user, null));
     setAddresses(read(KEYS.addresses, []));
-    setOrders(read(KEYS.orders, []));
     setHydrated(true);
   }, []);
 
@@ -130,51 +137,131 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }).current;
 
-  useEffect(() => { if (hydrated) persist(KEYS.cart, cart); }, [cart, hydrated, persist]);
-  useEffect(() => { if (hydrated) persist(KEYS.note, cartNote); }, [cartNote, hydrated, persist]);
-  useEffect(() => { if (hydrated) persist(KEYS.wishlist, wishlist); }, [wishlist, hydrated, persist]);
-  useEffect(() => { if (hydrated) persist(KEYS.recent, recentlyViewed); }, [recentlyViewed, hydrated, persist]);
-  useEffect(() => { if (hydrated) persist(KEYS.user, user); }, [user, hydrated, persist]);
-  useEffect(() => { if (hydrated) persist(KEYS.addresses, addresses); }, [addresses, hydrated, persist]);
-  useEffect(() => { if (hydrated) persist(KEYS.orders, orders); }, [orders, hydrated, persist]);
+  useEffect(() => {
+    if (hydrated) persist(KEYS.cart, cart);
+  }, [cart, hydrated, persist]);
+  useEffect(() => {
+    if (hydrated) persist(KEYS.wishlist, wishlist);
+  }, [wishlist, hydrated, persist]);
+  useEffect(() => {
+    if (hydrated) persist(KEYS.recent, recentlyViewed);
+  }, [recentlyViewed, hydrated, persist]);
+  useEffect(() => {
+    if (hydrated) persist(KEYS.user, user);
+  }, [user, hydrated, persist]);
+  useEffect(() => {
+    if (hydrated) persist(KEYS.addresses, addresses);
+  }, [addresses, hydrated, persist]);
 
-  const cartLines = useMemo<CartLineDetailed[]>(
-    () =>
-      cart.flatMap((l) => {
-        const product = getProductById(l.productId);
-        return product ? [{ ...l, product, key: `${l.productId}-${l.size}`, lineTotal: product.price * l.qty }] : [];
-      }),
-    [cart],
+  const applyResult = useCallback(
+    (result: CartResult): boolean => {
+      if ("cart" in result) {
+        setCart(result.cart);
+        return true;
+      }
+      if ("cartNotFound" in result) {
+        setCart(null);
+        toast.error("Your cart expired", { description: "Start a new cart — your items are still saved.", position: "top-center" });
+        return false;
+      }
+      toast.error("Could not update your cart", { description: result.error, position: "top-center" });
+      return false;
+    },
+    [],
   );
-  const cartCount = cartLines.reduce((n, l) => n + l.qty, 0);
-  const cartSubtotal = subtotalOf(cartLines.map((l) => ({ price: l.product.price, qty: l.qty })));
 
-  const addToCart = useCallback<StoreState["addToCart"]>((product, size, qty = 1, opts = {}) => {
-    setCart((prev) => {
-      const existing = prev.find((l) => l.productId === product.id && l.size === size);
-      if (existing) return prev.map((l) => (l === existing ? { ...l, qty: Math.min(10, l.qty + qty) } : l));
-      return [...prev, { productId: product.id, size, qty }];
-    });
-    if (!opts.silent) toast.success("Added to cart", { description: `${product.title} · Size ${size}` });
-    if (opts.openDrawer ?? true) setCartOpen(true);
-  }, []);
+  /** Re-reads the live cart so a completed checkout empties the local mirror. */
+  const syncCart = useCallback(async () => {
+    const id = cart?.id;
+    if (!id) return;
+    try {
+      const fresh = await fetchShopifyCart(id);
+      if (!fresh || fresh.totalQuantity === 0) setCart(null);
+      else setCart(fresh);
+    } catch {
+      /* keep the local mirror when Shopify is unreachable */
+    }
+  }, [cart?.id]);
 
-  const updateQty = useCallback((productId: string, size: string, qty: number) => {
-    setCart((prev) =>
-      qty <= 0
-        ? prev.filter((l) => !(l.productId === productId && l.size === size))
-        : prev.map((l) => (l.productId === productId && l.size === size ? { ...l, qty: Math.min(10, qty) } : l)),
-    );
-  }, []);
+  // Load the saved cart on mount, then re-sync whenever the tab becomes visible
+  // (that is how a finished Shopify checkout clears the cart).
+  useEffect(() => {
+    if (!hydrated) return;
+    void syncCart();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void syncCart();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [hydrated, syncCart]);
 
-  const removeFromCart = useCallback((productId: string, size: string) => {
-    setCart((prev) => prev.filter((l) => !(l.productId === productId && l.size === size)));
-  }, []);
+  const addToCart = useCallback<StoreState["addToCart"]>(
+    async (product, size, qty = 1, opts = {}) => {
+      const chosen = product.sizes.find((s) => s.label === size);
+      if (!chosen || !chosen.inStock) {
+        toast.error("That size is sold out", { description: product.title, position: "top-center" });
+        return false;
+      }
+
+      setCartBusy(true);
+      try {
+        const lines = [{ merchandiseId: chosen.variantId, quantity: qty }];
+        const result = cart ? await addLinesToShopifyCart(cart.id, lines) : await createShopifyCart(lines);
+        const ok = applyResult(result);
+        if (ok) {
+          if (!opts.silent) toast.success("Added to cart", { description: `${product.title} · Size ${size}`, position: "top-center" });
+          if (opts.openDrawer ?? true) setCartOpen(true);
+        }
+        return ok;
+      } catch {
+        toast.error("Could not add to cart", { description: "Please try again.", position: "top-center" });
+        return false;
+      } finally {
+        setCartBusy(false);
+      }
+    },
+    [cart, applyResult],
+  );
+
+  const updateQty = useCallback<StoreState["updateQty"]>(
+    async (lineId, qty) => {
+      if (!cart) return;
+      setCartBusy(true);
+      try {
+        const result =
+          qty <= 0
+            ? await removeLinesFromShopifyCart(cart.id, [lineId])
+            : await updateShopifyCartLines(cart.id, [{ id: lineId, quantity: qty }]);
+        applyResult(result);
+      } catch {
+        toast.error("Could not update your cart", { description: "Please try again.", position: "top-center" });
+      } finally {
+        setCartBusy(false);
+      }
+    },
+    [cart, applyResult],
+  );
+
+  const removeFromCart = useCallback<StoreState["removeFromCart"]>(
+    async (lineId) => {
+      if (!cart) return;
+      setCartBusy(true);
+      try {
+        const result = await removeLinesFromShopifyCart(cart.id, [lineId]);
+        applyResult(result);
+      } catch {
+        toast.error("Could not remove that item", { description: "Please try again.", position: "top-center" });
+      } finally {
+        setCartBusy(false);
+      }
+    },
+    [cart, applyResult],
+  );
 
   const toggleWishlist = useCallback((product: Product) => {
     setWishlist((prev) => {
       const has = prev.includes(product.id);
-      toast(has ? "Removed from wishlist" : "Saved to wishlist", { description: product.title });
+      toast(has ? "Removed from wishlist" : "Saved to wishlist", { description: product.title, position: "top-center" });
       return has ? prev.filter((id) => id !== product.id) : [product.id, ...prev];
     });
   }, []);
@@ -183,18 +270,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setRecent((prev) => [productId, ...prev.filter((id) => id !== productId)].slice(0, 12));
   }, []);
 
+  const cartLines = useMemo(() => toLines(cart), [cart]);
+
   const value: StoreState = {
     hydrated,
-    cart,
     cartLines,
-    cartCount,
-    cartSubtotal,
-    cartNote,
-    setCartNote,
+    cartCount: cart?.totalQuantity ?? cartLines.reduce((n, l) => n + l.qty, 0),
+    cartSubtotal: cart?.subtotal ?? 0,
+    checkoutUrl: cart?.checkoutUrl ?? null,
+    cartBusy,
     addToCart,
     updateQty,
     removeFromCart,
-    clearCart: () => setCart([]),
+    clearCart: () => setCart(null),
     cartOpen,
     setCartOpen,
     wishlist,
@@ -208,8 +296,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addresses,
     saveAddress: (a) => setAddresses((prev) => [a, ...prev.filter((x) => x.id !== a.id)]),
     removeAddress: (id) => setAddresses((prev) => prev.filter((x) => x.id !== id)),
-    orders,
-    addOrder: (o) => setOrders((prev) => [o, ...prev]),
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

@@ -1,55 +1,56 @@
+/**
+ * Storefront view model. Every field is filled from the live Shopify store —
+ * see `src/lib/shopify.ts` for the mapping.
+ */
 export type Gender = "girls" | "boys" | "baby";
-export type Style = "ethnic" | "party" | "casual";
-export type GarmentType = "frock" | "set" | "shirt" | "romper";
-export type Badge = "new" | "bestseller" | "offer";
-export type Occasion = "birthday" | "wedding" | "festival" | "newborn" | "everyday";
+export type Badge = "new" | "bestseller";
 
 export interface ProductSize {
+  /** Size option value straight from Shopify, e.g. "2-3Y". */
   label: string;
-  age: string;
-  minMonths: number;
-  maxMonths: number;
+  /** False when every variant of this size is sold out — shown but disabled. */
   inStock: boolean;
+  /** Shopify ProductVariant GID used for cart lines. */
+  variantId: string;
+  price: number;
+  compareAtPrice: number | null;
+  /** Colour option value for this variant. */
+  colour: string;
+  sku: string;
+}
+
+export interface ProductImage {
+  url: string;
+  /** Alt text as written in Shopify. */
+  altText: string | null;
 }
 
 export interface Product {
   id: string;
+  gid: string;
+  /** Shopify handle — used in the product URL. */
   slug: string;
   title: string;
-  designCode: string;
+  /** Shopify description, HTML as stored. */
+  descriptionHtml: string;
+  shortDescription: string;
+  /** Shopify product type, shown as the category line. */
   category: string;
-  garmentType: GarmentType;
-  gender: Gender;
-  style: Style;
-  sizes: ProductSize[];
+  gender: Gender | null;
+  /** Primary colour name from the Colour option. */
   colour: string;
-  colourHex: string;
-  material: string;
-  occasions: Occasion[];
+  /** Every colour name this product is offered in. */
+  colours: string[];
+  sizes: ProductSize[];
   price: number;
   compareAtPrice: number | null;
+  images: ProductImage[];
+  tags: string[];
+  productType: string;
+  vendor: string;
   badges: Badge[];
-  images: string[];
-  shortDescription: string;
-  attributes: { fabric: string; closure: string; occasion: string };
-  specs: Record<string, string>;
-  washCare: string[];
-  rating: number;
-  reviewCount: number;
-  popularity: number;
+  availableForSale: boolean;
   createdAt: string;
-}
-
-export interface Review {
-  id: string;
-  productId: string;
-  author: string;
-  city: string;
-  rating: number;
-  title: string;
-  body: string;
-  date: string;
-  verified: boolean;
 }
 
 export type BlogBlock =

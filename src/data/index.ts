@@ -1,29 +1,39 @@
-import productsJson from "./products.json";
-import reviewsJson from "./reviews.json";
 import blogJson from "./blog.json";
-import type { BlogPost, Product, Review } from "./types";
+import type { BlogPost, Product } from "./types";
 
-export const products = productsJson as unknown as Product[];
-export const reviews = reviewsJson as unknown as Review[];
+/**
+ * Product data is no longer stored here — it comes live from Shopify.
+ * See `src/lib/shopify.ts`.
+ */
 export const blogPosts = blogJson as unknown as BlogPost[];
 
-export function getProduct(slug: string): Product | undefined {
-  return products.find((p) => p.slug === slug);
-}
-export function getProductById(id: string): Product | undefined {
-  return products.find((p) => p.id === id);
-}
 export function getPost(slug: string): BlogPost | undefined {
   return blogPosts.find((p) => p.slug === slug);
 }
-export function reviewsFor(productId: string): Review[] {
-  return reviews.filter((r) => r.productId === productId);
+
+/* ------------------------------------------------------------------ *
+ * Helpers over whatever product list a page loaded from Shopify
+ * ------------------------------------------------------------------ */
+
+export function productByHandle(list: Product[], handle: string): Product | undefined {
+  return list.find((p) => p.slug === handle);
 }
-export function relatedProducts(product: Product, limit = 8): Product[] {
-  return products
-    .filter((p) => p.id !== product.id && p.gender === product.gender)
-    .sort((a, b) => Number(b.style === product.style) - Number(a.style === product.style) || b.popularity - a.popularity)
+
+/** Same gender / product type first, then the rest — used for "you may also like". */
+export function relatedProductsOf(product: Product, list: Product[], limit = 8): Product[] {
+  return list
+    .filter((p) => p.id !== product.id)
+    .sort(
+      (a, b) =>
+        Number(b.productType === product.productType) - Number(a.productType === product.productType) ||
+        Number(b.gender === product.gender) - Number(a.gender === product.gender) ||
+        b.createdAt.localeCompare(a.createdAt),
+    )
     .slice(0, limit);
+}
+
+export function newestFirst(list: Product[], limit = 8): Product[] {
+  return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
 }
 
 export * from "./types";

@@ -1,15 +1,13 @@
-import type { Gender, Occasion, Style } from "./types";
+import type { Gender } from "./types";
 
-export const genders: { slug: Gender; label: string; blurb: string; image: string }[] = [
-  { slug: "girls", label: "Girls", blurb: "Frocks, lehengas & twirl-ready sets", image: "category-girls" },
-  { slug: "boys", label: "Boys", blurb: "Kurtas, shirts & smart party sets", image: "category-boys" },
-  { slug: "baby", label: "Baby", blurb: "Organic rompers & newborn sets", image: "category-baby" },
-];
-
-export const styles: { slug: Style; label: string }[] = [
-  { slug: "ethnic", label: "Ethnic" },
-  { slug: "party", label: "Party" },
-  { slug: "casual", label: "Casual" },
+/**
+ * Static labels for the storefront. The products behind every one of these are
+ * read live from Shopify — nothing here carries product data.
+ */
+export const genders: { slug: Gender; label: string; blurb: string; collection: string | null }[] = [
+  { slug: "girls", label: "Girls", blurb: "Frocks, dresses, tops & twirl-ready sets", collection: "girls" },
+  { slug: "boys", label: "Boys", blurb: "Shirts, tees, shorts & smart co-ord sets", collection: "boys" },
+  { slug: "baby", label: "Baby", blurb: "Soft first-wardrobe rompers & sets", collection: null },
 ];
 
 export const ageBands = [
@@ -29,18 +27,19 @@ export const budgets = [
   { slug: "2000-plus", label: "₹2000+", min: 2000, max: Number.POSITIVE_INFINITY },
 ] as const;
 
-export const occasions: { slug: Occasion; label: string; image: string; blurb: string }[] = [
-  { slug: "birthday", label: "Birthday", image: "girls-party-dress", blurb: "Twirl-worthy party picks" },
-  { slug: "wedding", label: "Wedding", image: "boys-party-set", blurb: "Little guests, big style" },
-  { slug: "festival", label: "Festival", image: "girls-lehenga", blurb: "Diwali, Eid & puja looks" },
-  { slug: "newborn", label: "Newborn", image: "baby-jhabla-set", blurb: "Soft first-wardrobe sets" },
-  { slug: "everyday", label: "Everyday", image: "girls-coord-set", blurb: "Play-proof cottons" },
+export const occasions = [
+  { slug: "birthday", label: "Birthday", blurb: "Twirl-worthy party picks" },
+  { slug: "wedding", label: "Wedding", blurb: "Little guests, big style" },
+  { slug: "festival", label: "Festival", blurb: "Diwali, Eid & puja looks" },
+  { slug: "newborn", label: "Newborn", blurb: "Soft first-wardrobe sets" },
+  { slug: "everyday", label: "Everyday", blurb: "Play-proof cottons" },
 ];
 
 export const garmentTiles = [
-  { slug: "type-frock", label: "Frocks & Dresses", image: "girls-floral-frock" },
-  { slug: "ethnic", label: "Ethnic Wear", image: "boys-kurta-set" },
-  { slug: "type-set", label: "Co-ords & Sets", image: "boys-tee-set" },
-  { slug: "type-shirt", label: "Shirts", image: "boys-shirt-shorts" },
-  { slug: "type-romper", label: "Rompers", image: "baby-romper" },
+  { slug: "type-frock", label: "Frocks & Dresses" },
+  { slug: "type-set", label: "Co-ords & Sets" },
+  { slug: "type-shirt", label: "Shirts" },
+  { slug: "type-top", label: "Tops & Tees" },
+  { slug: "type-short", label: "Shorts" },
+  { slug: "type-romper", label: "Rompers" },
 ];
