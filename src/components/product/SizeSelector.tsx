@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type { ProductSize } from "@/data/types";
 import { cn } from "@/lib/utils";
 
@@ -16,9 +17,9 @@ export function SizeSelector({
     <div role="radiogroup" aria-label="Select size" className="flex flex-wrap gap-2">
       {sizes.map((s) => {
         const selected = value === s.label;
-        const showAge = s.age && s.age !== s.label;
         return (
-          <button
+          <Button
+            variant="outline"
             key={s.label}
             type="button"
             role="radio"
@@ -36,9 +37,8 @@ export function SizeSelector({
             )}
           >
             {s.label}
-            {showAge && <span className="ml-1 font-normal text-muted-foreground">({s.age})</span>}
             {!s.inStock && <span className="sr-only"> — sold out</span>}
-          </button>
+          </Button>
         );
       })}
     </div>

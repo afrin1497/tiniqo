@@ -20,12 +20,6 @@ export const siteConfig = {
   returnPickupFee: 99,
   storeCreditValidityMonths: 12,
 
-  // Coupons are mocked until a backend is connected.
-  coupons: [
-    { code: "TINIQO10", type: "percent", value: 10, minSubtotal: 0, label: "10% off your order" },
-    { code: "WELCOME100", type: "flat", value: 100, minSubtotal: 799, label: "₹100 off above ₹799" },
-  ] as const,
-
   contact: {
     // TODO: replace with your real WhatsApp number (country code + number, digits only)
     whatsappNumber: "919000000000",

@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 
 import type { Product } from "@/data/types";
@@ -8,6 +17,7 @@ import {
   fetchShopifyCart,
   removeLinesFromShopifyCart,
   updateShopifyCartLines,
+  updateShopifyCartNote,
   type CartResult,
   type CartSnapshot,
 } from "@/lib/shopify";
@@ -52,7 +62,14 @@ interface StoreState {
   cartSubtotal: number;
   checkoutUrl: string | null;
   cartBusy: boolean;
-  addToCart: (product: Product, size: string, qty?: number, opts?: { openDrawer?: boolean; silent?: boolean }) => Promise<boolean>;
+  cartNote: string;
+  saveCartNote: (note: string) => Promise<void>;
+  addToCart: (
+    product: Product,
+    size: string,
+    qty?: number,
+    opts?: { openDrawer?: boolean; silent?: boolean },
+  ) => Promise<boolean>;
   updateQty: (lineId: string, qty: number) => void;
   removeFromCart: (lineId: string) => void;
   clearCart: () => void;
@@ -118,10 +135,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+  const mutationBusy = useRef(false);
 
   // Load persisted state after hydration so server and client render the same markup.
   useEffect(() => {
-    setCart(read<CartSnapshot | null>(KEYS.cart, null));
+    const saved = read<CartSnapshot | null>(KEYS.cart, null);
+    setCart(saved?.id && Array.isArray(saved.lines) && saved.checkoutUrl ? saved : null);
+    try {
+      window.localStorage.removeItem("tiniqo.orders");
+    } catch {
+      /* storage unavailable */
+    }
     setWishlist(read(KEYS.wishlist, []));
     setRecent(read(KEYS.recent, []));
     setUser(read(KEYS.user, null));
@@ -153,27 +177,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (hydrated) persist(KEYS.addresses, addresses);
   }, [addresses, hydrated, persist]);
 
-  const applyResult = useCallback(
-    (result: CartResult): boolean => {
-      if ("cart" in result) {
-        setCart(result.cart);
-        return true;
-      }
-      if ("cartNotFound" in result) {
-        setCart(null);
-        toast.error("Your cart expired", { description: "Start a new cart — your items are still saved.", position: "top-center" });
-        return false;
-      }
-      toast.error("Could not update your cart", { description: result.error, position: "top-center" });
+  const applyResult = useCallback((result: CartResult): boolean => {
+    if ("cart" in result) {
+      setCart(result.cart);
+      return true;
+    }
+    if ("cartNotFound" in result) {
+      setCart(null);
+      toast.error("Your cart expired", {
+        description: "Start a new cart — your items are still saved.",
+        position: "top-center",
+      });
       return false;
-    },
-    [],
-  );
+    }
+    toast.error("Could not update your cart", {
+      description: result.error,
+      position: "top-center",
+    });
+    return false;
+  }, []);
 
   /** Re-reads the live cart so a completed checkout empties the local mirror. */
   const syncCart = useCallback(async () => {
     const id = cart?.id;
-    if (!id) return;
+    if (!id || mutationBusy.current) return;
     try {
       const fresh = await fetchShopifyCart(id);
       if (!fresh || fresh.totalQuantity === 0) setCart(null);
@@ -195,37 +222,57 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [hydrated, syncCart]);
 
+  useEffect(() => {
+    if (hydrated && cartOpen) void syncCart();
+  }, [cartOpen, hydrated, syncCart]);
+
   const addToCart = useCallback<StoreState["addToCart"]>(
     async (product, size, qty = 1, opts = {}) => {
+      if (!hydrated || mutationBusy.current) return false;
       const chosen = product.sizes.find((s) => s.label === size);
       if (!chosen || !chosen.inStock) {
-        toast.error("That size is sold out", { description: product.title, position: "top-center" });
+        toast.error("That size is sold out", {
+          description: product.title,
+          position: "top-center",
+        });
         return false;
       }
 
+      mutationBusy.current = true;
       setCartBusy(true);
       try {
         const lines = [{ merchandiseId: chosen.variantId, quantity: qty }];
-        const result = cart ? await addLinesToShopifyCart(cart.id, lines) : await createShopifyCart(lines);
+        const result = cart
+          ? await addLinesToShopifyCart(cart.id, lines)
+          : await createShopifyCart(lines);
         const ok = applyResult(result);
         if (ok) {
-          if (!opts.silent) toast.success("Added to cart", { description: `${product.title} · Size ${size}`, position: "top-center" });
+          if (!opts.silent)
+            toast.success("Added to cart", {
+              description: `${product.title} · Size ${size}`,
+              position: "top-center",
+            });
           if (opts.openDrawer ?? true) setCartOpen(true);
         }
         return ok;
       } catch {
-        toast.error("Could not add to cart", { description: "Please try again.", position: "top-center" });
+        toast.error("Could not add to cart", {
+          description: "Please try again.",
+          position: "top-center",
+        });
         return false;
       } finally {
+        mutationBusy.current = false;
         setCartBusy(false);
       }
     },
-    [cart, applyResult],
+    [cart, applyResult, hydrated],
   );
 
   const updateQty = useCallback<StoreState["updateQty"]>(
     async (lineId, qty) => {
-      if (!cart) return;
+      if (!cart || mutationBusy.current) return;
+      mutationBusy.current = true;
       setCartBusy(true);
       try {
         const result =
@@ -234,8 +281,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             : await updateShopifyCartLines(cart.id, [{ id: lineId, quantity: qty }]);
         applyResult(result);
       } catch {
-        toast.error("Could not update your cart", { description: "Please try again.", position: "top-center" });
+        toast.error("Could not update your cart", {
+          description: "Please try again.",
+          position: "top-center",
+        });
       } finally {
+        mutationBusy.current = false;
         setCartBusy(false);
       }
     },
@@ -244,14 +295,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const removeFromCart = useCallback<StoreState["removeFromCart"]>(
     async (lineId) => {
-      if (!cart) return;
+      if (!cart || mutationBusy.current) return;
+      mutationBusy.current = true;
       setCartBusy(true);
       try {
         const result = await removeLinesFromShopifyCart(cart.id, [lineId]);
         applyResult(result);
       } catch {
-        toast.error("Could not remove that item", { description: "Please try again.", position: "top-center" });
+        toast.error("Could not remove that item", {
+          description: "Please try again.",
+          position: "top-center",
+        });
       } finally {
+        mutationBusy.current = false;
+        setCartBusy(false);
+      }
+    },
+    [cart, applyResult],
+  );
+
+  const saveCartNote = useCallback(
+    async (note: string) => {
+      if (!cart || mutationBusy.current || note === cart.note) return;
+      mutationBusy.current = true;
+      setCartBusy(true);
+      try {
+        applyResult(await updateShopifyCartNote(cart.id, note));
+      } catch {
+        toast.error("Could not save your order note", { position: "top-center" });
+      } finally {
+        mutationBusy.current = false;
         setCartBusy(false);
       }
     },
@@ -261,7 +334,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toggleWishlist = useCallback((product: Product) => {
     setWishlist((prev) => {
       const has = prev.includes(product.id);
-      toast(has ? "Removed from wishlist" : "Saved to wishlist", { description: product.title, position: "top-center" });
+      toast(has ? "Removed from wishlist" : "Saved to wishlist", {
+        description: product.title,
+        position: "top-center",
+      });
       return has ? prev.filter((id) => id !== product.id) : [product.id, ...prev];
     });
   }, []);
@@ -279,6 +355,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     cartSubtotal: cart?.subtotal ?? 0,
     checkoutUrl: cart?.checkoutUrl ?? null,
     cartBusy,
+    cartNote: cart?.note ?? "",
+    saveCartNote,
     addToCart,
     updateQty,
     removeFromCart,

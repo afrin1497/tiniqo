@@ -10,7 +10,12 @@ import type { AppHref } from "@/components/common/AppLink";
 import type { Product } from "@/data/types";
 
 /** Real Shopify collection handles. */
-export const SHOPIFY_COLLECTION_HANDLES = ["boys", "girls", "new-arrivals", "best-sellers"] as const;
+export const SHOPIFY_COLLECTION_HANDLES = [
+  "boys",
+  "girls",
+  "new-arrivals",
+  "best-sellers",
+] as const;
 export type ShopifyCollectionHandle = (typeof SHOPIFY_COLLECTION_HANDLES)[number];
 
 export interface CollectionDef {
@@ -32,7 +37,8 @@ export interface CollectionDef {
 export function sizeMonths(label: string): { min: number; max: number } | null {
   const nums = label.match(/\d+/g);
   if (!nums?.length) return null;
-  const unit = label.toLowerCase().includes("m") && !label.toLowerCase().includes("y") ? "month" : "year";
+  const unit =
+    label.toLowerCase().includes("m") && !label.toLowerCase().includes("y") ? "month" : "year";
   const scale = unit === "month" ? 1 : 12;
   const values = nums.map((n) => Number.parseInt(n, 10) * scale);
   const min = Math.min(...values);
@@ -101,7 +107,9 @@ const GARMENT_TYPES: Record<string, { label: string; words: string[] }> = {
  * ------------------------------------------------------------------ */
 
 const hasTag = (p: Product, words: string[]) =>
-  words.some((w) => p.tags.some((t) => t.toLowerCase() === w) || p.productType.toLowerCase().includes(w));
+  words.some(
+    (w) => p.tags.some((t) => t.toLowerCase() === w) || p.productType.toLowerCase().includes(w),
+  );
 
 const isGender = (p: Product, g: GenderSlug) => p.gender === g;
 const onOffer = (p: Product) => p.compareAtPrice !== null && p.compareAtPrice > p.price;
@@ -122,7 +130,12 @@ const onOffer = (p: Product) => p.compareAtPrice !== null && p.compareAtPrice > 
 export function resolveCollection(slug: string): CollectionDef | null {
   // Real Shopify collections win.
   if ((SHOPIFY_COLLECTION_HANDLES as readonly string[]).includes(slug)) {
-    const title = slug === "new-arrivals" ? "New Arrivals" : slug === "best-sellers" ? "Best Sellers" : GENDER_LABEL[slug as GenderSlug] ?? slug;
+    const title =
+      slug === "new-arrivals"
+        ? "New Arrivals"
+        : slug === "best-sellers"
+          ? "Best Sellers"
+          : (GENDER_LABEL[slug as GenderSlug] ?? slug);
     return {
       slug,
       title,
@@ -136,9 +149,15 @@ export function resolveCollection(slug: string): CollectionDef | null {
   const gender = GENDER_SLUGS.includes(parts[0] as GenderSlug) ? (parts[0] as GenderSlug) : null;
   const rest = gender ? parts.slice(1).join("-") : slug;
   const gTitle = gender ? `${GENDER_LABEL[gender]} ` : "";
-  const baseCrumbs: CollectionDef["crumbs"] = gender ? [{ label: GENDER_LABEL[gender], to: `/${gender}` as const }] : [];
+  const baseCrumbs: CollectionDef["crumbs"] = gender
+    ? [{ label: GENDER_LABEL[gender], to: `/${gender}` as const }]
+    : [];
 
-  const make = (title: string, description: string, match: (p: Product) => boolean): CollectionDef => ({
+  const make = (
+    title: string,
+    description: string,
+    match: (p: Product) => boolean,
+  ): CollectionDef => ({
     slug,
     title,
     description,
@@ -147,36 +166,70 @@ export function resolveCollection(slug: string): CollectionDef | null {
   });
 
   if (gender && rest === "") {
-    return make(`All ${GENDER_LABEL[gender]}`, `Every ${GENDER_LABEL[gender].toLowerCase()} style in one place.`, () => true);
+    return make(
+      `All ${GENDER_LABEL[gender]}`,
+      `Every ${GENDER_LABEL[gender].toLowerCase()} style in one place.`,
+      () => true,
+    );
   }
 
-  if (rest === "all") return make(`${gTitle}All Products`.trim(), "Browse the full Tiniqo collection.", () => true);
-  if (rest === "sale") return make(`${gTitle}Sale`, "Much-loved styles at gentler prices, while sizes last.", onOffer);
+  if (rest === "all")
+    return make(`${gTitle}All Products`.trim(), "Browse the full Tiniqo collection.", () => true);
+  if (rest === "sale")
+    return make(`${gTitle}Sale`, "Much-loved styles at gentler prices, while sizes last.", onOffer);
   if (rest === "new-arrivals")
-    return make(`${gTitle}New Arrivals`, "Fresh styles just landed — ready stock, shipped in 1–3 days.", (p) => p.badges.includes("new"));
+    return {
+      ...make(
+        `${gTitle}New Arrivals`,
+        "Fresh styles just landed — ready stock, shipped in 1–3 days.",
+        () => true,
+      ),
+      match: () => true,
+    };
   if (rest === "best-sellers")
-    return make(`${gTitle}Best Sellers`, "The pieces parents re-order again and again.", (p) => p.badges.includes("bestseller"));
+    return {
+      ...make(`${gTitle}Best Sellers`, "Explore the Tiniqo best sellers collection.", () => true),
+      match: () => true,
+    };
 
   const styleWords = STYLE_TAGS[rest];
-  if (styleWords) return make(`${gTitle}${rest[0]?.toUpperCase() ?? ""}${rest.slice(1)}`, `${GENDER_LABEL[gender ?? "girls"]} ${rest} outfits.`, (p) => hasTag(p, styleWords));
+  if (styleWords)
+    return make(
+      `${gTitle}${rest[0]?.toUpperCase() ?? ""}${rest.slice(1)}`,
+      `${GENDER_LABEL[gender ?? "girls"]} ${rest} outfits.`,
+      (p) => hasTag(p, styleWords),
+    );
 
   const band = AGE_BANDS.find((b) => `age-${b.slug}` === rest);
   if (band)
-    return make(`${gTitle}Ages ${band.label}`, `Styles that fit ${band.label} — check the size chart for the perfect fit.`, (p) =>
-      p.sizes.some((s) => overlapsBand(s.label, band)),
+    return make(
+      `${gTitle}Ages ${band.label}`,
+      `Styles that fit ${band.label} — check the size chart for the perfect fit.`,
+      (p) => p.sizes.some((s) => overlapsBand(s.label, band)),
     );
 
   const budget = BUDGETS.find((b) => b.slug === rest);
-  if (budget) return make(`${gTitle}${budget.label}`, `Quality kidswear ${budget.label.toLowerCase()}.`, (p) => p.price >= budget.min && p.price <= budget.max);
+  if (budget)
+    return make(
+      `${gTitle}${budget.label}`,
+      `Quality kidswear ${budget.label.toLowerCase()}.`,
+      (p) => p.price >= budget.min && p.price <= budget.max,
+    );
 
   const occasion = OCCASIONS.find((o) => `occasion-${o.slug}` === rest);
   if (occasion)
-    return make(`${gTitle}${occasion.label} Outfits`, `${occasion.label} looks for little ones.`, (p) => hasTag(p, [occasion.slug]));
+    return make(
+      `${gTitle}${occasion.label} Outfits`,
+      `${occasion.label} looks for little ones.`,
+      (p) => hasTag(p, [occasion.slug]),
+    );
 
   const garment = GARMENT_TYPES[rest];
   if (garment)
-    return make(`${gTitle}${garment.label}`, `Shop ${garment.label.toLowerCase()} for every age and occasion.`, (p) =>
-      hasTag(p, garment.words),
+    return make(
+      `${gTitle}${garment.label}`,
+      `Shop ${garment.label.toLowerCase()} for every age and occasion.`,
+      (p) => hasTag(p, garment.words),
     );
 
   return null;

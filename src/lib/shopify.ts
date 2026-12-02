@@ -53,7 +53,10 @@ export interface ShopifyCollectionNode {
   image: { url: string; altText: string | null } | null;
 }
 
-async function storefrontApiRequest<T = unknown>(query: string, variables: Record<string, unknown> = {}): Promise<T | null> {
+async function storefrontApiRequest<T = unknown>(
+  query: string,
+  variables: Record<string, unknown> = {},
+): Promise<T | null> {
   const response = await fetch(SHOPIFY_STOREFRONT_URL, {
     method: "POST",
     headers: {
@@ -69,13 +72,14 @@ async function storefrontApiRequest<T = unknown>(query: string, variables: Recor
         "Your Shopify store needs an active plan before the storefront can load products. Visit https://admin.shopify.com to upgrade.",
       position: "top-center",
     });
-    return null;
+    throw new Error("Shopify billing access is unavailable.");
   }
 
   if (!response.ok) throw new Error(`Shopify request failed (${response.status})`);
 
   const data = (await response.json()) as { data?: T; errors?: { message: string }[] };
-  if (data.errors?.length) throw new Error(`Error calling Shopify: ${data.errors.map((e) => e.message).join(", ")}`);
+  if (data.errors?.length)
+    throw new Error(`Error calling Shopify: ${data.errors.map((e) => e.message).join(", ")}`);
   return data.data ?? null;
 }
 
@@ -123,7 +127,13 @@ function badgesOf(tags: string[]): Badge[] {
   const out: Badge[] = [];
   const t = tags.map((x) => x.toLowerCase());
   if (t.some((x) => x === "new-arrival" || x === "new-arrivals" || x === "new")) out.push("new");
-  if (t.some((x) => x === "best-seller" || x === "best-sellers" || x === "bestseller" || x === "bestselling")) out.push("bestseller");
+  if (
+    t.some(
+      (x) =>
+        x === "best-seller" || x === "best-sellers" || x === "bestseller" || x === "bestselling",
+    )
+  )
+    out.push("bestseller");
   return out;
 }
 
@@ -144,17 +154,20 @@ export function mapShopifyProduct(node: ShopifyProductNode): Product {
     else bySize.set(size, [v]);
   }
 
-  const sizes: ProductSize[] = [...bySize.entries()].map(([label, group]) => {
-    const chosen = group.find((v) => v.availableForSale) ?? group[0]!;
-    return {
-      label,
-      inStock: group.some((v) => v.availableForSale),
-      variantId: chosen.id,
-      price: money(chosen.price) ?? 0,
-      compareAtPrice: money(chosen.compareAtPrice),
-      colour: optionValue(chosen.selectedOptions, COLOUR_OPTION),
-      sku: chosen.sku,
-    };
+  const sizes: ProductSize[] = [...bySize.entries()].flatMap(([label, group]) => {
+    const chosen = group.find((v) => v.availableForSale) ?? group[0];
+    if (!chosen) return [];
+    return [
+      {
+        label,
+        inStock: group.some((v) => v.availableForSale),
+        variantId: chosen.id,
+        price: money(chosen.price) ?? 0,
+        compareAtPrice: money(chosen.compareAtPrice),
+        colour: optionValue(chosen.selectedOptions, COLOUR_OPTION),
+        sku: chosen.sku,
+      },
+    ];
   });
 
   const prices = sizes.map((s) => s.price).filter((p) => p > 0);
@@ -164,8 +177,20 @@ export function mapShopifyProduct(node: ShopifyProductNode): Product {
     .filter((c): c is number => c !== null && c > price);
   const compareAtPrice = compareCandidates.length ? Math.max(...compareCandidates) : null;
 
-  const images: ProductImage[] = node.images.edges.map((e) => ({ url: e.node.url, altText: e.node.altText }));
-  const colours = [...new Set(sizes.map((s) => s.colour).filter(Boolean))];
+  const images: ProductImage[] = node.images.edges.map((e) => ({
+    url: e.node.url,
+    altText: e.node.altText,
+  }));
+  const allVariants: ProductSize[] = variants.map((v) => ({
+    label: optionValue(v.selectedOptions, SIZE_OPTION) || v.title,
+    colour: optionValue(v.selectedOptions, COLOUR_OPTION),
+    variantId: v.id,
+    inStock: v.availableForSale,
+    price: money(v.price) ?? 0,
+    compareAtPrice: money(v.compareAtPrice),
+    sku: v.sku,
+  }));
+  const colours = [...new Set(allVariants.map((s) => s.colour).filter(Boolean))];
 
   return {
     id: node.id.split("/").pop() ?? node.id,
@@ -179,6 +204,7 @@ export function mapShopifyProduct(node: ShopifyProductNode): Product {
     colour: colours[0] ?? "",
     colours,
     sizes,
+    variants: allVariants,
     price,
     compareAtPrice,
     images,
@@ -249,7 +275,7 @@ const PRODUCT_FIELDS = /* GraphQL */ `
 
 const ALL_PRODUCTS_QUERY = /* GraphQL */ `
   ${PRODUCT_FIELDS}
-  query GetProducts($first: Int!, $query: String) {
+  query GetProducts($first: Int!, $query: String) @inContext(country: IN) {
     products(first: $first, query: $query) {
       edges {
         node {
@@ -262,7 +288,7 @@ const ALL_PRODUCTS_QUERY = /* GraphQL */ `
 
 const PRODUCT_BY_HANDLE_QUERY = /* GraphQL */ `
   ${PRODUCT_FIELDS}
-  query GetProductByHandle($handle: String!) {
+  query GetProductByHandle($handle: String!) @inContext(country: IN) {
     product(handle: $handle) {
       ...ProductFields
     }
@@ -271,7 +297,7 @@ const PRODUCT_BY_HANDLE_QUERY = /* GraphQL */ `
 
 const COLLECTION_QUERY = /* GraphQL */ `
   ${PRODUCT_FIELDS}
-  query GetCollection($handle: String!, $first: Int!) {
+  query GetCollection($handle: String!, $first: Int!) @inContext(country: IN) {
     collection(handle: $handle) {
       id
       title
@@ -324,13 +350,20 @@ export async function fetchProducts(first = 250, query?: string): Promise<Produc
 }
 
 export async function fetchProductByHandle(handle: string): Promise<Product | null> {
-  const data = await storefrontApiRequest<{ product: ShopifyProductNode | null }>(PRODUCT_BY_HANDLE_QUERY, { handle });
+  const data = await storefrontApiRequest<{ product: ShopifyProductNode | null }>(
+    PRODUCT_BY_HANDLE_QUERY,
+    { handle },
+  );
   return data?.product ? mapShopifyProduct(data.product) : null;
 }
 
-export async function fetchCollection(handle: string, first = 250): Promise<CollectionWithProducts | null> {
+export async function fetchCollection(
+  handle: string,
+  first = 250,
+): Promise<CollectionWithProducts | null> {
   const data = await storefrontApiRequest<{
-    collection: (ShopifyCollectionNode & { products: { edges: { node: ShopifyProductNode }[] } }) | null;
+    collection:
+      (ShopifyCollectionNode & { products: { edges: { node: ShopifyProductNode }[] } }) | null;
   }>(COLLECTION_QUERY, { handle, first });
   if (!data?.collection) return null;
   const { products: raw, ...collection } = data.collection;
@@ -338,7 +371,9 @@ export async function fetchCollection(handle: string, first = 250): Promise<Coll
 }
 
 export async function fetchCollections(first = 50): Promise<ShopifyCollectionNode[]> {
-  const data = await storefrontApiRequest<{ collections: { edges: { node: ShopifyCollectionNode }[] } }>(COLLECTIONS_QUERY, { first });
+  const data = await storefrontApiRequest<{
+    collections: { edges: { node: ShopifyCollectionNode }[] };
+  }>(COLLECTIONS_QUERY, { first });
   return (data?.collections?.edges ?? []).map((e) => e.node);
 }
 
@@ -360,6 +395,7 @@ export interface CartLineSnapshot {
 }
 
 export interface CartSnapshot {
+  note: string;
   id: string;
   checkoutUrl: string;
   totalQuantity: number;
@@ -369,6 +405,7 @@ export interface CartSnapshot {
 
 const CART_FIELDS = /* GraphQL */ `
   fragment CartFields on Cart {
+    note
     id
     checkoutUrl
     totalQuantity
@@ -501,6 +538,7 @@ function isCartNotFoundError(userErrors: { field: string[] | null; message: stri
 function readCart(cart: unknown): CartSnapshot | null {
   const c = cart as {
     id?: string;
+    note?: string;
     checkoutUrl?: string;
     totalQuantity?: number;
     cost?: { subtotalAmount?: Money };
@@ -538,6 +576,7 @@ function readCart(cart: unknown): CartSnapshot | null {
 
   return {
     id: c.id,
+    note: c.note ?? "",
     checkoutUrl: formatCheckoutUrl(c.checkoutUrl),
     totalQuantity: c.totalQuantity ?? lines.reduce((n, l) => n + l.quantity, 0),
     subtotal: money(c.cost?.subtotalAmount) ?? lines.reduce((n, l) => n + l.amount, 0),
@@ -554,10 +593,9 @@ async function runCartMutation(
   variables: Record<string, unknown>,
   key: string,
 ): Promise<CartResult> {
-  const data = await storefrontApiRequest<Record<string, { cart?: unknown; userErrors?: { field: string[] | null; message: string }[] }>>(
-    query,
-    variables,
-  );
+  const data = await storefrontApiRequest<
+    Record<string, { cart?: unknown; userErrors?: { field: string[] | null; message: string }[] }>
+  >(query, variables);
   const payload = data?.[key];
   const userErrors = payload?.userErrors ?? [];
   if (isCartNotFoundError(userErrors)) return CART_NOT_FOUND;
@@ -568,15 +606,27 @@ async function runCartMutation(
   return { cart };
 }
 
-export function createShopifyCart(lines: { merchandiseId: string; quantity: number }[]): Promise<CartResult> {
-  return runCartMutation(CART_CREATE_MUTATION, { input: { lines } }, "cartCreate");
+export function createShopifyCart(
+  lines: { merchandiseId: string; quantity: number }[],
+): Promise<CartResult> {
+  return runCartMutation(
+    CART_CREATE_MUTATION,
+    { input: { lines, buyerIdentity: { countryCode: "IN" } } },
+    "cartCreate",
+  );
 }
 
-export function addLinesToShopifyCart(cartId: string, lines: { merchandiseId: string; quantity: number }[]): Promise<CartResult> {
+export function addLinesToShopifyCart(
+  cartId: string,
+  lines: { merchandiseId: string; quantity: number }[],
+): Promise<CartResult> {
   return runCartMutation(CART_LINES_ADD_MUTATION, { cartId, lines }, "cartLinesAdd");
 }
 
-export function updateShopifyCartLines(cartId: string, lines: { id: string; quantity: number }[]): Promise<CartResult> {
+export function updateShopifyCartLines(
+  cartId: string,
+  lines: { id: string; quantity: number }[],
+): Promise<CartResult> {
   return runCartMutation(CART_LINES_UPDATE_MUTATION, { cartId, lines }, "cartLinesUpdate");
 }
 
@@ -588,4 +638,12 @@ export function removeLinesFromShopifyCart(cartId: string, lineIds: string[]): P
 export async function fetchShopifyCart(cartId: string): Promise<CartSnapshot | null> {
   const data = await storefrontApiRequest<{ cart: unknown }>(CART_QUERY, { id: cartId });
   return readCart(data?.cart);
+}
+
+export function updateShopifyCartNote(cartId: string, note: string): Promise<CartResult> {
+  return runCartMutation(
+    `${CART_FIELDS} mutation cartNoteUpdate($cartId: ID!, $note: String!) { cartNoteUpdate(cartId: $cartId, note: $note) { cart { ...CartFields } userErrors { field message } } }`,
+    { cartId, note },
+    "cartNoteUpdate",
+  );
 }

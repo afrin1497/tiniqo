@@ -34,7 +34,9 @@ export function ProductImageTile({
         )}
         aria-label={`${title} — photo coming soon`}
       >
-        <span className="line-clamp-3 font-heading text-sm font-extrabold leading-tight text-sage-deep">{title}</span>
+        <span className="line-clamp-3 font-heading text-sm font-extrabold leading-tight text-sage-deep">
+          {title}
+        </span>
       </div>
     );
   }
@@ -73,10 +75,10 @@ export function ProductPhoto({
     <ProductImageTile
       image={product.images[index]}
       title={product.title}
-      className={className}
-      imgClassName={imgClassName}
-      width={width}
-      height={height}
+      {...(className ? { className } : {})}
+      {...(imgClassName ? { imgClassName } : {})}
+      {...(width !== undefined ? { width } : {})}
+      {...(height !== undefined ? { height } : {})}
       priority={priority}
     />
   );

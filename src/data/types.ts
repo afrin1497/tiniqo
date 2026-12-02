@@ -42,6 +42,7 @@ export interface Product {
   /** Every colour name this product is offered in. */
   colours: string[];
   sizes: ProductSize[];
+  variants: ProductSize[];
   price: number;
   compareAtPrice: number | null;
   images: ProductImage[];
@@ -54,9 +55,7 @@ export interface Product {
 }
 
 export type BlogBlock =
-  | { type: "p"; text: string }
-  | { type: "h2"; text: string }
-  | { type: "ul"; items: string[] };
+  { type: "p"; text: string } | { type: "h2"; text: string } | { type: "ul"; items: string[] };
 
 export interface BlogPost {
   slug: string;

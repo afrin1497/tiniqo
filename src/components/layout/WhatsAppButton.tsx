@@ -1,13 +1,15 @@
 import { MessageCircle } from "lucide-react";
 import { useMatch } from "@tanstack/react-router";
 
-import { getProduct } from "@/data";
+import { useQueryClient } from "@tanstack/react-query";
+import { productQueryOptions } from "@/lib/products";
 import { defaultWhatsappMessage, productWhatsappMessage, whatsappLink } from "@/lib/whatsapp";
 
 export function WhatsAppButton() {
   const match = useMatch({ from: "/products/$slug", shouldThrow: false });
-  const product = match ? getProduct(match.params.slug) : undefined;
-  const message = product ? productWhatsappMessage(product.title, product.designCode) : defaultWhatsappMessage;
+  const queryClient = useQueryClient();
+  const product = match ? queryClient.getQueryData(productQueryOptions(match.params.slug).queryKey) : undefined;
+  const message = product ? productWhatsappMessage(product.title, product.sizes[0]?.sku ?? "") : defaultWhatsappMessage;
   return (
     <a
       href={whatsappLink(message)}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { AppLink } from "@/components/common/AppLink";
-import { img } from "@/data/images";
+import { ProductImageTile } from "@/components/common/ProductImage";
 import { mainMenu } from "@/data/navigation";
 import { cn } from "@/lib/utils";
 
@@ -41,9 +41,9 @@ export function MegaMenu() {
                     </div>
                   ))}
                   {item.columns.length < 3 && <div />}
-                  <AppLink href={item.feature.to} onClick={() => setOpen(null)} className="group col-start-4 overflow-hidden rounded-xl border border-border">
-                    <img src={img(item.feature.image)} alt="" loading="lazy" width={480} height={300} className="h-40 w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                    <p className="p-3 font-heading text-sm font-bold">{item.feature.title} →</p>
+                  <AppLink href={item.to} onClick={() => setOpen(null)} className="group col-start-4 overflow-hidden rounded-xl border border-border">
+                    <ProductImageTile image={undefined} title={item.label} className="h-40 w-full" />
+                    <p className="p-3 font-heading text-sm font-bold">{item.label} →</p>
                   </AppLink>
                 </div>
               </div>

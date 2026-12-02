@@ -8,9 +8,8 @@ import { formatPrice } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 export interface Facets {
-  sizes: { label: string; age: string }[];
+  sizes: string[];
   colours: { name: string; hex: string }[];
-  materials: string[];
   maxPrice: number;
 }
 
@@ -51,20 +50,19 @@ export function FilterPanel({
       <Group title="Size">
         <div className="flex flex-wrap gap-2">
           {facets.sizes.map((s) => {
-            const active = filters.sizes.includes(s.label);
+            const active = filters.sizes.includes(s);
             return (
               <button
-                key={s.label}
+                key={s}
                 type="button"
                 aria-pressed={active}
-                onClick={() => set({ sizes: toggle(filters.sizes, s.label) })}
+                onClick={() => set({ sizes: toggle(filters.sizes, s) })}
                 className={cn(
                   "rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors",
                   active ? "border-sage-deep bg-sage-soft text-foreground" : "border-border bg-card hover:border-primary",
                 )}
               >
-                {s.label}
-                {s.age && s.age !== s.label && <span className="ml-1 font-normal text-muted-foreground">({s.age})</span>}
+                {s}
               </button>
             );
           })}
@@ -113,22 +111,7 @@ export function FilterPanel({
         </div>
       </Group>
 
-      <Group title="Material">
-        <ul className="space-y-2.5">
-          {facets.materials.map((m) => (
-            <li key={m}>
-              <label htmlFor={`${idPrefix}-mat-${m}`} className="flex items-center gap-2.5 text-sm">
-                <Checkbox
-                  id={`${idPrefix}-mat-${m}`}
-                  checked={filters.materials.includes(m)}
-                  onCheckedChange={() => set({ materials: toggle(filters.materials, m) })}
-                />
-                {m}
-              </label>
-            </li>
-          ))}
-        </ul>
-      </Group>
+
     </div>
   );
 }
@@ -138,7 +121,6 @@ export function activeFilterCount(f: Filters, maxPrice: number): number {
     Number(f.inStockOnly) +
     f.sizes.length +
     f.colours.length +
-    f.materials.length +
     Number(f.priceMin > 0 || f.priceMax < maxPrice)
   );
 }

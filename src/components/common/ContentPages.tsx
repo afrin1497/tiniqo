@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { siteConfig } from "@/config/site";
 import { blogPosts, type BlogPost } from "@/data";
 import { faqGroups } from "@/data/faqs";
-import { img } from "@/data/images";
+import { ProductImageTile } from "@/components/common/ProductImage";
 import { whatsappLink } from "@/lib/whatsapp";
 
 const panel = "rounded-xl border border-border bg-card p-6 shadow-soft";
@@ -83,12 +83,7 @@ export function StoryPage() {
       />
       <div className="container-page space-y-14 py-10 md:space-y-20 md:py-16">
         <section className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
-          <img
-            src={img("studio-story")}
-            alt="A glimpse inside the Tiniqo studio"
-            className="aspect-[4/3] w-full rounded-xl object-cover"
-            fetchPriority="high"
-          />
+          <ProductImageTile image={undefined} title="Tiniqo" className="aspect-[4/3] w-full rounded-xl" />
           <div>
             <SectionHeading
               eyebrow="Hello, we’re Tiniqo"
@@ -770,12 +765,7 @@ function JournalCard({ post }: { post: BlogPost }) {
         className="group block h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <div className="overflow-hidden">
-          <img
-            src={img(post.image)}
-            alt=""
-            loading="lazy"
-            className="aspect-[4/3] w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-105"
-          />
+          <ProductImageTile image={undefined} title={post.title} className="aspect-[4/3] w-full" />
         </div>
         <div className="space-y-4 p-6">
           <div className="flex flex-wrap gap-2">
@@ -849,12 +839,7 @@ export function JournalPost({ post }: { post: BlogPost }) {
       </PageHeader>
 
       <article aria-label={post.title} className="container-page max-w-4xl py-10 md:py-14">
-        <img
-          src={img(post.image)}
-          alt={`Tiniqo kidswear illustrating ${post.tags.join(" and ").toLowerCase()}`}
-          className="mb-10 aspect-[4/3] w-full rounded-xl object-cover md:aspect-[16/9]"
-          fetchPriority="high"
-        />
+        <ProductImageTile image={undefined} title={post.title} className="mb-10 aspect-[4/3] w-full rounded-xl md:aspect-[16/9]" />
         <div className="mx-auto max-w-2xl space-y-6 text-base leading-8">
           {post.body.map((block, index) => {
             if (block.type === "h2") {

@@ -21,11 +21,11 @@ import { ProductCard } from "@/components/product/ProductCard";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { siteConfig } from "@/config/site";
-import { products } from "@/data";
+
 import { StoreProvider } from "@/lib/store";
 
 function NotFoundComponent() {
-  const picks = [...products].sort((a, b) => b.popularity - a.popularity).slice(0, 4);
+
   return (
     <section className="container-page py-16 md:py-24">
       <div className="mx-auto max-w-xl text-center">
@@ -39,9 +39,7 @@ function NotFoundComponent() {
           <Button asChild variant="outline" size="lg"><Link to="/collections/$slug" params={{ slug: "new-arrivals" }}>New arrivals</Link></Button>
         </div>
       </div>
-      <ul className="mt-14 grid grid-cols-2 gap-4 md:grid-cols-4">
-        {picks.map((p) => <li key={p.id}><ProductCard product={p} /></li>)}
-      </ul>
+
     </section>
   );
 }

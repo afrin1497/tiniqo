@@ -1,3 +1,5 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { catalogQueryOptions } from "@/lib/products";
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Search } from "lucide-react";
@@ -8,13 +10,14 @@ import { ProductCard } from "@/components/product/ProductCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { products } from "@/data";
+
 import { searchProducts } from "@/lib/catalog";
 import { seo } from "@/lib/seo";
 
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
     typeof search["q"] === "string" ? { q: search["q"] } : {},
+  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQueryOptions),
   head: () => seo({ title: "Search", description: "Search Tiniqo kidswear." }),
   component: SearchPage,
 });
@@ -25,6 +28,7 @@ function SearchPage() {
 }
 
 function SearchResults({ query }: { query: string }) {
+  const { data: products } = useSuspenseQuery(catalogQueryOptions);
   const navigate = Route.useNavigate();
   const [input, setInput] = useState(query);
   const [sort, setSort] = useState("relevance");

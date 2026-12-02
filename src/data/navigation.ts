@@ -17,7 +17,7 @@ const genderMenu = (g: "girls" | "boys" | "baby", label: string): MenuItem => ({
         { label: "Party", to: `/collections/${g}-party` },
         { label: "Casual", to: `/collections/${g}-casual` },
         { label: "New arrivals", to: `/collections/${g}-new-arrivals` },
-        { label: `All ${label.toLowerCase()}`, to: `/collections/${g}` },
+        { label: `All ${label.toLowerCase()}`, to: `/collections/${g === "baby" ? "baby-all" : g}` },
       ],
     },
     {

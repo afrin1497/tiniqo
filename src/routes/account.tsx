@@ -1,3 +1,5 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { catalogQueryOptions } from "@/lib/products";
 import { useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Heart, MapPin, Package } from "lucide-react";
@@ -14,12 +16,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getProductById } from "@/data";
+
 import { formatPrice } from "@/lib/pricing";
 import { seo } from "@/lib/seo";
 import { useStore, type Address } from "@/lib/store";
 
 export const Route = createFileRoute("/account")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQueryOptions),
   head: () => seo({
     title: "My Account",
     description: "Your Tiniqo orders, addresses and wishlist.",
@@ -37,6 +40,7 @@ function ShopAction() {
 }
 
 function AccountPage() {
+  const { data: products } = useSuspenseQuery(catalogQueryOptions);
   const store = useStore();
   const [address, setAddress] = useState<Address | null>(null);
 
@@ -70,7 +74,7 @@ function AccountPage() {
   }
 
   const savedProducts = store.wishlist.flatMap((id) => {
-    const product = getProductById(id);
+    const product = products.find((p) => p.id === id);
     return product ? [product] : [];
   });
 
@@ -147,42 +151,7 @@ function AccountPage() {
                 <TabsTrigger value="wishlist">Wishlist</TabsTrigger>
               </TabsList>
               <TabsContent value="orders">
-                {store.orders.length === 0 ? (
-                  <EmptyState icon={Package} title="Your first adventure awaits" text="Your orders will appear here after checkout." action={<ShopAction />} />
-                ) : (
-                  <ul className="space-y-4">
-                    {store.orders.map((order) => (
-                      <li key={order.id} className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                        <div className="flex flex-wrap items-start justify-between gap-4">
-                          <div>
-                            <h3 className="font-bold">{order.id}</h3>
-                            <time dateTime={order.createdAt} className="text-sm text-muted-foreground">
-                              {new Date(order.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                            </time>
-                          </div>
-                          <span className="rounded-full bg-sage-soft px-3 py-1 text-sm font-semibold capitalize text-sage-deep">
-                            {order.status.replaceAll("-", " ")}
-                          </span>
-                        </div>
-                        <ul className="my-4 flex flex-wrap gap-3">
-                          {order.items.map((item, index) => (
-                            <li key={`${item.productId}-${item.size}-${index}`} className="flex items-center gap-3">
-                              <img src={item.image} alt={item.title} className="h-20 w-16 rounded-lg object-cover" loading="lazy" />
-                              <div className="max-w-48 text-sm">
-                                <p className="font-semibold">{item.title}</p>
-                                <p className="text-muted-foreground">Size {item.size} · Qty {item.qty}</p>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                        <div className="flex items-center justify-between gap-4">
-                          <p className="font-bold">{formatPrice(order.total)}</p>
-                          <Button variant="outline" asChild><Link to="/track-order">Track order</Link></Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <EmptyState icon={Package} title="Your Shopify orders" text="Your confirmation email contains your order details and secure tracking link." action={<ShopAction />} />
               </TabsContent>
               <TabsContent value="addresses" className="space-y-5">
                 <Button variant="cta" onClick={() => setAddress({ ...blankAddress })}>Add address</Button>

@@ -14,7 +14,7 @@ export const Route = createFileRoute("/cart")({
 });
 
 function CartPage() {
-  const { cartLines, cartSubtotal } = useStore();
+  const { cartLines, cartSubtotal, checkoutUrl, cartBusy } = useStore();
   return (
     <>
       <PageHeader title="Your cart" crumbs={[{ label: "Cart" }]} />
@@ -22,9 +22,10 @@ function CartPage() {
         {cartLines.length === 0 ? <p className="text-muted-foreground">Your cart is empty.</p> : (
           <>
             <FreeShippingBar subtotal={cartSubtotal} />
-            <ul className="divide-y divide-border">{cartLines.map((l) => <CartLineItem key={l.key} line={l} />)}</ul>
+            <ul className="divide-y divide-border">{cartLines.map((l) => <CartLineItem key={l.lineId} line={l} />)}</ul>
             <div className="flex items-center justify-between font-bold"><span>Subtotal</span><span>{formatPrice(cartSubtotal)}</span></div>
-            <Button asChild variant="cta" size="lg" className="w-full"><Link to="/checkout">Checkout</Link></Button>
+            <p className="text-sm text-muted-foreground">Secure checkout · Shipping and taxes calculated by Shopify.</p>
+            <Button variant="cta" size="lg" className="w-full" disabled={cartBusy || !checkoutUrl} onClick={() => { if (checkoutUrl) window.open(checkoutUrl, "_blank"); }}>Checkout</Button>
           </>
         )}
       </div>

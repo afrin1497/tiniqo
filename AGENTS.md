@@ -30,6 +30,8 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Store data is mock JSON in `src/data` and cart/wishlist/account/orders live in localStorage via `src/lib/store.tsx`; swap these for a database later without touching page components.
-- Checkout only calls `processPayment()` in `src/lib/payments`; replace that one function to go live with Razorpay or Stripe.
-- Prices, fees, coupons and contact details come from `src/config/site.ts`; never hardcode them in pages. Pricing and size rules are covered by tests in `src/test`.
+- Shopify Storefront API is the only catalog source; query options load collections and products so all pages share live prices, variants, images and availability.
+- Cart operations use Shopify Cart mutations and only API-returned hosted checkout URLs; never process payments or fabricate orders locally.
+- Cart and wishlist persist in browser storage after hydration; re-read the Shopify cart on mount, drawer open and tab return to avoid stale orders.
+- Keep the existing storefront presentation; use sage name tiles when Shopify has no product image and hide empty homepage product rows.
+- Non-commerce editorial content, contact settings and size guidance remain separate from Shopify catalog data so they can be reviewed without altering product pages.

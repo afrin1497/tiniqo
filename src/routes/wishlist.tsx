@@ -1,3 +1,5 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { catalogQueryOptions } from "@/lib/products";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
 
@@ -6,19 +8,21 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getProductById } from "@/data";
+
 import { seo } from "@/lib/seo";
 import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/wishlist")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQueryOptions),
   head: () => seo({ title: "Wishlist", description: "Your saved Tiniqo favourites." }),
   component: WishlistPage,
 });
 
 function WishlistPage() {
+  const { data: products } = useSuspenseQuery(catalogQueryOptions);
   const { wishlist, hydrated } = useStore();
   const list = wishlist.flatMap((id) => {
-    const product = getProductById(id);
+    const product = products.find((p) => p.id === id);
     return product ? [product] : [];
   });
 
