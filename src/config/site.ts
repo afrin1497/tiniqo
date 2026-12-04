@@ -20,6 +20,20 @@ export const siteConfig = {
   returnPickupFee: 99,
   storeCreditValidityMonths: 12,
 
+  // Display labels only; enable/disable the actual methods in Shopify checkout.
+  paymentMethods: [
+    "Debit/Credit Card",
+    "UPI",
+    "Google Pay",
+    "Paytm",
+    "Cash on Delivery",
+  ] as readonly string[],
+  paymentFaq: {
+    question: "Which payment methods do you accept?",
+    answer:
+      "Payment options include {methods}. Available methods are shown at Shopify checkout and may vary by order.",
+  },
+
   contact: {
     // TODO: replace with your real WhatsApp number (country code + number, digits only)
     whatsappNumber: "919000000000",

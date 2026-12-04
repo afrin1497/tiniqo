@@ -10,3 +10,7 @@
 - [x] Verify pages and tests; audit remaining demo content
 - [ ] Verify a real product → cart → hosted checkout flow — blocked: merchant must activate products and publish to Lovable; publishing approval was declined
 - [x] Report pending Shopify tasks and remaining demo content
+
+- [ ] Direct every Checkout and Buy now action to connected Shopify hosted checkout, with retry and WhatsApp errors
+- [ ] Add shared configurable payment labels to cart drawer, cart, product and footer; align FAQ without certification claims
+- [ ] Test checkout behavior, inspect requested displays and confirm no custom payment forms
