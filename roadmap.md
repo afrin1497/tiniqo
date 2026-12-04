@@ -9,3 +9,4 @@
 - [x] Replace custom checkout with Shopify hosted checkout; remove fake product/review/payment data
 - [x] Verify pages and tests; audit remaining demo content
 - [ ] Verify a real product → cart → hosted checkout flow — blocked: merchant must activate products and publish to Lovable; publishing approval was declined
+- [x] Report pending Shopify tasks and remaining demo content
