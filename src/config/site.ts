@@ -59,10 +59,22 @@ export const siteConfig = {
   hero: {
     eyebrow: "The Little Garden Edit",
     title: "Soft, sunny outfits made for play",
-    subtitle: "Breathable cottons and festive favourites for ages 0–13. Ready stock, shipped in 1–3 days.",
+    subtitle:
+      "Breathable cottons and festive favourites for ages 0–13. Ready stock, shipped in 1–3 days.",
     primaryCta: { label: "Shop new arrivals", to: "/collections/new-arrivals" },
     secondaryCta: { label: "Find my size", to: "/size-chart" },
   },
 } as const;
 
 export type SiteConfig = typeof siteConfig;
+
+/** Both the badges and FAQ use this exact list; removing a label updates both. */
+export function paymentDisplay(methods: readonly string[] = siteConfig.paymentMethods) {
+  return {
+    methods,
+    faq: {
+      q: siteConfig.paymentFaq.question,
+      a: siteConfig.paymentFaq.answer.replace("{methods}", methods.join(", ")),
+    },
+  };
+}

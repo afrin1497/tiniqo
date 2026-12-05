@@ -31,7 +31,9 @@ use the editor.
 
 ## Project rules
 - Shopify Storefront API is the only catalog source; query options load collections and products so all pages share live prices, variants, images and availability.
-- Cart operations use Shopify Cart mutations and only API-returned hosted checkout URLs; never process payments or fabricate orders locally.
+- Cart operations use Shopify Cart mutations and only API-returned hosted checkout URLs through the shared launch helper; never add custom payment forms, card/UPI inputs, payment gateways or local orders, so Shopify alone processes payments.
+- Payment display and FAQ consume the same array in site configuration; display labels do not enable payment methods in Shopify.
+- Hosted checkout opens a new tab during the click and validates a live Shopify cart before navigation; show retry/WhatsApp errors locally and offer manual recovery for failures inside the cross-origin checkout.
 - Cart and wishlist persist in browser storage after hydration; re-read the Shopify cart on mount, drawer open and tab return to avoid stale orders.
 - Keep the existing storefront presentation; use sage name tiles when Shopify has no product image and hide empty homepage product rows.
 - Non-commerce editorial content, contact settings and size guidance remain separate from Shopify catalog data so they can be reviewed without altering product pages.

@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 
 import type { Product } from "@/data/types";
+import { CheckoutLaunchError, launchHostedCheckout } from "@/lib/checkout";
 import {
   addLinesToShopifyCart,
   createShopifyCart,
@@ -62,6 +63,12 @@ interface StoreState {
   cartSubtotal: number;
   checkoutUrl: string | null;
   cartBusy: boolean;
+  checkoutBusy: boolean;
+  checkoutError: string | null;
+  checkoutAttempted: boolean;
+  beginCheckout: (product?: Product, size?: string) => Promise<boolean>;
+  retryCheckout: () => Promise<boolean>;
+  reportCheckoutFailure: () => void;
   cartNote: string;
   saveCartNote: (note: string) => Promise<void>;
   addToCart: (
@@ -135,6 +142,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutAttempted, setCheckoutAttempted] = useState(false);
+  const checkoutAttempt = useRef<{ product?: Product; size?: string }>({});
   const mutationBusy = useRef(false);
 
   // Load persisted state after hydration so server and client render the same markup.
@@ -331,6 +342,62 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [cart, applyResult],
   );
 
+  const beginCheckout = useCallback(
+    async (product?: Product, size?: string) => {
+      if (mutationBusy.current) return false;
+      if (!hydrated) {
+        setCheckoutError("Your cart is still loading. Please try again.");
+        return false;
+      }
+      const selected = product?.sizes.find((variant) => variant.label === size);
+      if (product && (!selected || !selected.inStock)) {
+        setCheckoutError("Choose an available size before checking out.");
+        return false;
+      }
+      checkoutAttempt.current = product && size ? { product, size } : {};
+      setCheckoutError(null);
+      setCheckoutAttempted(false);
+      setCheckoutBusy(true);
+      mutationBusy.current = true;
+      try {
+        const liveCart = await launchHostedCheckout(async () => {
+          if (product && selected) {
+            const lines = [{ merchandiseId: selected.variantId, quantity: 1 }];
+            const result = cart
+              ? await addLinesToShopifyCart(cart.id, lines)
+              : await createShopifyCart(lines);
+            if (!("cart" in result)) {
+              if ("cartNotFound" in result) setCart(null);
+              throw new CheckoutLaunchError(
+                "We couldn’t prepare your Shopify cart. Please try again.",
+              );
+            }
+            setCart(result.cart);
+            // Once Shopify added it, retries must not add the same item twice.
+            checkoutAttempt.current = {};
+            return result.cart;
+          }
+          return cart?.id ? fetchShopifyCart(cart.id) : null;
+        });
+        setCart(liveCart);
+        setCheckoutAttempted(true);
+        setCartOpen(false);
+        return true;
+      } catch (error) {
+        setCheckoutError(
+          error instanceof CheckoutLaunchError
+            ? error.message
+            : "We couldn’t load Shopify checkout. Please try again.",
+        );
+        return false;
+      } finally {
+        mutationBusy.current = false;
+        setCheckoutBusy(false);
+      }
+    },
+    [cart, hydrated],
+  );
+
   const toggleWishlist = useCallback((product: Product) => {
     setWishlist((prev) => {
       const has = prev.includes(product.id);
@@ -355,6 +422,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     cartSubtotal: cart?.subtotal ?? 0,
     checkoutUrl: cart?.checkoutUrl ?? null,
     cartBusy,
+    checkoutBusy,
+    checkoutError,
+    checkoutAttempted,
+    beginCheckout,
+    retryCheckout: () =>
+      beginCheckout(checkoutAttempt.current.product, checkoutAttempt.current.size),
+    reportCheckoutFailure: () =>
+      setCheckoutError("Checkout couldn’t load. Please try again or contact us on WhatsApp."),
     cartNote: cart?.note ?? "",
     saveCartNote,
     addToCart,

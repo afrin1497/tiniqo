@@ -3,7 +3,11 @@ import { Button } from "@/components/ui/button";
 import { whatsappLink } from "@/lib/whatsapp";
 
 export function CheckoutError({
-  error, busy, onRetry, attempted = false, onReportFailure,
+  error,
+  busy,
+  onRetry,
+  attempted = false,
+  onReportFailure,
 }: {
   error: string | null;
   busy: boolean;
@@ -23,11 +27,17 @@ export function CheckoutError({
       <p className="text-sm text-foreground">{error}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" disabled={busy} onClick={onRetry}>
-          <RotateCw className={busy ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />Try again
+          <RotateCw className={busy ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />
+          Try again
         </Button>
         <Button variant="link" size="sm" asChild>
-          <a href={whatsappLink("Hi Tiniqo! I need help opening Shopify checkout.")} target="_blank" rel="noopener noreferrer">
-            <MessageCircle className="size-3.5" aria-hidden />Contact us on WhatsApp
+          <a
+            href={whatsappLink("Hi Tiniqo! I need help opening Shopify checkout.")}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle className="size-3.5" aria-hidden />
+            Contact us on WhatsApp
           </a>
         </Button>
       </div>

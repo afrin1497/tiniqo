@@ -1,5 +1,5 @@
 import { Lock } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { paymentDisplay } from "@/config/site";
 import { cn } from "@/lib/utils";
 export function PaymentMethods({ className }: { className?: string }) {
   return (
@@ -9,8 +9,11 @@ export function PaymentMethods({ className }: { className?: string }) {
         Secure checkout
       </p>
       <ul className="flex flex-wrap gap-1.5" aria-label="Payment methods">
-        {siteConfig.paymentMethods.map((method) => (
-          <li key={method} className="rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground">
+        {paymentDisplay().methods.map((method) => (
+          <li
+            key={method}
+            className="rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground"
+          >
             {method}
           </li>
         ))}

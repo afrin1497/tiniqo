@@ -11,6 +11,9 @@
 - [ ] Verify a real product → cart → hosted checkout flow — blocked: merchant must activate products and publish to Lovable; publishing approval was declined
 - [x] Report pending Shopify tasks and remaining demo content
 
-- [ ] Direct every Checkout and Buy now action to connected Shopify hosted checkout, with retry and WhatsApp errors
-- [ ] Add shared configurable payment labels to cart drawer, cart, product and footer; align FAQ without certification claims
-- [ ] Test checkout behavior, inspect requested displays and confirm no custom payment forms
+- [x] Direct every Checkout and Buy now action to connected Shopify hosted checkout, with retry and WhatsApp errors
+- [x] Add shared configurable payment labels to cart drawer, cart, product and footer; align FAQ without certification claims
+- [x] Test checkout behavior, inspect requested displays and confirm no custom payment forms (51 tests and controlled browser flows; live product checkout remains blocked above)
+- [x] Show the complete existing header, logo and search code with classes and link destinations
+
+- [ ] Replace the checkout-help WhatsApp placeholder — blocked: full WhatsApp number needed from merchant

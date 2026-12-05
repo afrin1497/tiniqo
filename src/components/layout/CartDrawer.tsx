@@ -2,6 +2,8 @@ import { ShoppingBag } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { PaymentMethods } from "@/components/checkout/PaymentMethods";
+import { CheckoutError } from "@/components/checkout/CheckoutError";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,8 +27,13 @@ export function CartDrawer() {
     cartLines,
     cartCount,
     cartSubtotal,
-    checkoutUrl,
     cartBusy,
+    checkoutBusy,
+    checkoutError,
+    checkoutAttempted,
+    beginCheckout,
+    retryCheckout,
+    reportCheckoutFailure,
     cartNote,
     saveCartNote,
   } = useStore();
@@ -42,8 +49,7 @@ export function CartDrawer() {
       toast.error("Please accept the terms to continue");
       return;
     }
-    close();
-    if (checkoutUrl) window.open(checkoutUrl, "_blank");
+    void beginCheckout();
   };
 
   return (
@@ -77,6 +83,14 @@ export function CartDrawer() {
                 </Link>
               </Button>
             </div>
+            <PaymentMethods className="mt-4 text-left" />
+            <CheckoutError
+              error={checkoutError}
+              busy={checkoutBusy}
+              onRetry={() => void retryCheckout()}
+              attempted={checkoutAttempted}
+              onReportFailure={reportCheckoutFailure}
+            />
           </div>
         ) : (
           <>
@@ -132,11 +146,19 @@ export function CartDrawer() {
                 variant="cta"
                 size="lg"
                 className="w-full"
-                disabled={cartBusy || !checkoutUrl}
+                disabled={cartBusy || checkoutBusy}
                 onClick={checkout}
               >
-                Checkout · {formatPrice(cartSubtotal)}
+                {checkoutBusy ? "Opening checkout…" : `Checkout · ${formatPrice(cartSubtotal)}`}
               </Button>
+              <PaymentMethods />
+              <CheckoutError
+                error={checkoutError}
+                busy={checkoutBusy}
+                onRetry={() => void retryCheckout()}
+                attempted={checkoutAttempted}
+                onReportFailure={reportCheckoutFailure}
+              />
               <Link
                 to="/cart"
                 onClick={close}

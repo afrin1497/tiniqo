@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/pricing";
 import { seo } from "@/lib/seo";
 import { useStore } from "@/lib/store";
+import { CheckoutError } from "@/components/checkout/CheckoutError";
 export const Route = createFileRoute("/checkout")({
   head: () =>
     seo({
@@ -15,7 +16,18 @@ export const Route = createFileRoute("/checkout")({
   component: CheckoutPage,
 });
 function CheckoutPage() {
-  const { cartLines, cartSubtotal, checkoutUrl, cartBusy, hydrated } = useStore();
+  const {
+    cartLines,
+    cartSubtotal,
+    cartBusy,
+    hydrated,
+    checkoutBusy,
+    checkoutError,
+    checkoutAttempted,
+    beginCheckout,
+    retryCheckout,
+    reportCheckoutFailure,
+  } = useStore();
   return (
     <>
       <PageHeader
@@ -56,15 +68,20 @@ function CheckoutPage() {
               variant="cta"
               size="lg"
               className="w-full"
-              disabled={cartBusy || !checkoutUrl}
-              onClick={() => {
-                if (checkoutUrl) window.open(checkoutUrl, "_blank");
-              }}
+              disabled={cartBusy || checkoutBusy}
+              onClick={() => void beginCheckout()}
             >
-              Continue to secure checkout
+              {checkoutBusy ? "Opening checkout…" : "Continue to secure checkout"}
             </Button>
           </>
         )}
+        <CheckoutError
+          error={checkoutError}
+          busy={checkoutBusy}
+          onRetry={() => void retryCheckout()}
+          attempted={checkoutAttempted}
+          onReportFailure={reportCheckoutFailure}
+        />
       </div>
     </>
   );

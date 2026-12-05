@@ -1,5 +1,7 @@
 import { PincodeCheck } from "@/components/product/PincodeCheck";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { PaymentMethods } from "@/components/checkout/PaymentMethods";
+import { CheckoutError } from "@/components/checkout/CheckoutError";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { MessageCircle, PackageCheck, RefreshCw, Ruler, Truck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -74,8 +76,19 @@ function ProductDetail({ original, catalog }: { original: Product; catalog: Prod
         ) ?? { ...size, inStock: false },
     ),
   };
-  const { addToCart, trackViewed, recentlyViewed, hydrated, cartBusy } = useStore();
-  const navigate = useNavigate();
+  const {
+    addToCart,
+    trackViewed,
+    recentlyViewed,
+    hydrated,
+    cartBusy,
+    checkoutBusy,
+    checkoutError,
+    checkoutAttempted,
+    beginCheckout,
+    retryCheckout,
+    reportCheckoutFailure,
+  } = useStore();
   const sizeRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<string | null>(null);
   const [err, setErr] = useState(false);
@@ -100,8 +113,11 @@ function ProductDetail({ original, catalog }: { original: Product; catalog: Prod
       sizeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    const ok = await addToCart(product, size, 1, { openDrawer: !buyNow, silent: buyNow });
-    if (ok && buyNow) void navigate({ to: "/checkout" });
+    if (buyNow) {
+      await beginCheckout(product, size);
+    } else {
+      await addToCart(product, size);
+    }
   };
   const selected = product.sizes.find((s) => s.label === size);
   const chart = product.productType.toLowerCase().includes("dress") ? "frock" : "shirt";
@@ -187,22 +203,30 @@ function ProductDetail({ original, catalog }: { original: Product; catalog: Prod
               variant="cta"
               size="lg"
               className="flex-1"
-              disabled={cartBusy || !product.sizes.some((s) => s.inStock)}
+              disabled={cartBusy || checkoutBusy || !product.sizes.some((s) => s.inStock)}
               onClick={() => void add()}
             >
               Add to cart
             </Button>
             <WishlistButton product={product} withLabel />
           </div>
+          <PaymentMethods />
           <Button
             variant="outline"
             size="lg"
             className="w-full"
-            disabled={cartBusy || !product.sizes.some((s) => s.inStock)}
+            disabled={cartBusy || checkoutBusy || !product.sizes.some((s) => s.inStock)}
             onClick={() => void add(true)}
           >
-            Buy now
+            {checkoutBusy ? "Opening checkout…" : "Buy now"}
           </Button>
+          <CheckoutError
+            error={checkoutError}
+            busy={checkoutBusy}
+            onRetry={() => void retryCheckout()}
+            attempted={checkoutAttempted}
+            onReportFailure={reportCheckoutFailure}
+          />
           <a
             href={whatsappLink(
               productWhatsappMessage(product.title, selected?.sku || "", size ?? undefined),
@@ -311,7 +335,7 @@ function ProductDetail({ original, catalog }: { original: Product; catalog: Prod
           </div>
           <Button
             variant="cta"
-            disabled={cartBusy || !product.sizes.some((s) => s.inStock)}
+            disabled={cartBusy || checkoutBusy || !product.sizes.some((s) => s.inStock)}
             onClick={() => void add()}
           >
             Add to cart
